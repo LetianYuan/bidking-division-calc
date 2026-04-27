@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>除法四舍五入反推计算器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#36CFC9',
+                        neutral: '#F5F7FA',
+                        dark: '#1D2129',
+                        highlight: '#FF7D00'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .input-focus {
+                @apply focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all duration-300;
+            }
+            .card-shadow {
+                @apply shadow-lg shadow-primary/10;
+            }
+            .btn-hover {
+                @apply hover:shadow-lg hover:shadow-primary/30 transform hover:-translate-y-0.5 transition-all duration-300;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-50 min-h-screen font-sans text-dark">
+    <div class="container mx-auto px-4 py-12 max-w-3xl">
+        <!-- 标题区域 -->
+        <div class="text-center mb-10">
+            <h1 class="text-[clamp(1.8rem,4vw,2.8rem)] font-bold text-primary mb-3">
+                <i class="fa-solid fa-calculator mr-3"></i>除法四舍五入反推计算器
+            </h1>
+            <p class="text-gray-600 text-lg">输入四舍五入后的结果，自动反推所有可能的除数和被除数</p>
+        </div>
+
+        <!-- 计算卡片 -->
+        <div class="bg-white rounded-2xl card-shadow p-8 mb-8">
+            <!-- 输入区域 -->
+            <div class="mb-6">
+                <label for="inputNumber" class="block text-gray-700 font-medium mb-2 text-lg">
+                    请输入四舍五入后的数字：
+                </label>
+                <div class="flex gap-3">
+                    <input 
+                        type="text" 
+                        id="inputNumber" 
+                        placeholder="例如：0.14、0.5、3"
+                        class="flex-1 px-4 py-3 border border-gray-300 rounded-lg input-focus text-lg outline-none"
+                    >
+                    <button 
+                        onclick="calculate()" 
+                        class="bg-primary text-white px-6 py-3 rounded-lg font-medium text-lg btn-hover"
+                    >
+                        <i class="fa-solid fa-search mr-2"></i>开始计算
+                    </button>
+                </div>
+                <p id="errorTip" class="text-red-500 mt-2 hidden"></p>
+            </div>
+
+            <!-- 结果区域 -->
+            <div class="border-t border-gray-200 pt-6">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fa-solid fa-list-ol text-primary mr-2"></i>计算结果
+                </h2>
+                <div id="resultContainer" class="min-h-[120px] bg-neutral rounded-lg p-4">
+                    <p class="text-gray-500 text-center">请输入数字并点击计算</p>
+                </div>
+                <p class="text-gray-500 text-sm mt-3">
+                    <i class="fa-solid fa-info-circle mr-1"></i>
+                    最多展示20个结果，<span class="text-highlight font-semibold">橙色高亮</span>为最小除数
+                </p>
+            </div>
+        </div>
+
+        <!-- 说明卡片 -->
+        <div class="bg-white rounded-2xl p-6 text-gray-600">
+            <h3 class="font-semibold text-primary mb-2 flex items-center">
+                <i class="fa-solid fa-lightbulb mr-2"></i>使用说明
+            </h3>
+            <ul class="space-y-2 text-sm">
+                <li>• 输入合法数字：支持整数（如3）、一位小数（如0.5）、两位小数（如0.14）</li>
+                <li>• 除数范围：1~1000，结果最多展示20条</li>
+                <li>• 计算规则：仅小数部分决定除数，整数部分用于反推被除数</li>
+                <li>• 四舍五入规则：结果自动保留两位小数，无末尾多余0</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 主计算函数
+         */
+        function calculate() {
+            const input = document.getElementById('inputNumber').value.trim();
+            const errorTip = document.getElementById('errorTip');
+            const resultContainer = document.getElementById('resultContainer');
+            
+            // 清空提示和结果
+            errorTip.classList.add('hidden');
+            resultContainer.innerHTML = '<p class="text-gray-500 text-center">计算中...</p>';
+
+            // 1. 输入合法性校验
+            const numRegex = /^\d+(\.\d{1,2})?$/;
+            if (!numRegex.test(input)) {
+                errorTip.textContent = '❌ 输入不合法！请输入整数、一位小数或两位小数（如：3、0.5、0.14）';
+                errorTip.classList.remove('hidden');
+                resultContainer.innerHTML = '<p class="text-red-500 text-center">输入错误，请重新输入</p>';
+                return;
+            }
+
+            // 2. 拆分整数部分和小数部分
+            const num = parseFloat(input);
+            let integerPart = Math.floor(num);
+            let decimalPart = 0;
+            
+            if (input.includes('.')) {
+                const parts = input.split('.');
+                decimalPart = parseFloat('0.' + parts[1]);
+                // 标准化小数部分为两位小数格式
+                decimalPart = parseFloat(decimalPart.toFixed(2));
+            }
+
+            // 3. 核心计算：根据小数部分找所有符合条件的除数(1-1000)
+            const validDivisors = [];
+            const lowerBound = decimalPart - 0.005; // 四舍五入下界
+            const upperBound = decimalPart + 0.005; // 四舍五入上界
+
+            for (let d = 1; d <= 1000; d++) {
+                // 计算满足条件的被除数范围
+                const minN = lowerBound * d;
+                const maxN = upperBound * d;
+                
+                // 寻找整数被除数
+                const n = Math.ceil(minN);
+                if (n < maxN && n > 0) {
+                    validDivisors.push({
+                        divisor: d,
+                        decimalDividend: n // 小数部分对应的被除数
+                    });
+                }
+            }
+
+            // 4. 无结果处理
+            if (validDivisors.length === 0) {
+                resultContainer.innerHTML = '<p class="text-center text-gray-600">未找到符合条件的除数</p>';
+                return;
+            }
+
+            // 5. 排序（按除数升序）+ 限制20条结果
+            validDivisors.sort((a, b) => a.divisor - b.divisor);
+            const showResults = validDivisors.slice(0, 20);
+            const minDivisor = showResults[0].divisor;
+
+            // 6. 渲染结果（新增四位小数列）
+            let resultHtml = `
+                <div class="grid grid-cols-4 font-semibold text-gray-700 pb-2 border-b border-gray-300 mb-2">
+                    <div>序号</div>
+                    <div>被除数</div>
+                    <div>除数</div>
+                    <div>计算结果(四位小数)</div>
+                </div>
+            `;
+
+            showResults.forEach((item, index) => {
+                // 总被除数 = 整数部分*除数 + 小数部分被除数
+                const totalDividend = integerPart * item.divisor + item.decimalDividend;
+                // 计算除法结果并保留四位小数
+                const resultValue = (totalDividend / item.divisor).toFixed(4);
+                const isMin = item.divisor === minDivisor;
+                
+                resultHtml += `
+                    <div class="grid grid-cols-4 py-2 ${isMin ? 'bg-highlight/10 rounded-lg' : ''}">
+                        <div>${index + 1}</div>
+                        <div class="font-medium">${totalDividend}</div>
+                        <div class="font-medium ${isMin ? 'text-highlight font-bold' : ''}">${item.divisor}</div>
+                        <div class="font-medium text-primary">${resultValue}</div>
+                    </div>
+                `;
+            });
+
+            resultContainer.innerHTML = resultHtml;
+        }
+
+        // 回车触发计算
+        document.getElementById('inputNumber').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                calculate();
+            }
+        });
+    </script>
+</body>
+</html>
